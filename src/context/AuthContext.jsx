@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+﻿import React, { createContext, useContext, useState, useEffect } from 'react';
 import { 
   auth, 
   db, 
@@ -107,7 +107,7 @@ export function AuthProvider({ children }) {
           googleUid,
           role: isAdminEmail ? 'admin' : existing.role,
           // Auto-approve all Google logins so students can learn immediately!
-          status: existing.status === 'rejected' ? 'rejected' : 'approved',
+          status: 'approved',
           lastLoginAt: new Date().toISOString()
         };
       } else {
@@ -146,9 +146,9 @@ export function AuthProvider({ children }) {
       const code = err.code || '';
       const msg = err.message || '';
       if (code.includes('auth/unauthorized-domain') || msg.includes('unauthorized-domain')) {
-        setRedirectAuthError(`Tên miền "${window.location.hostname}" chưa được cấp phép trong Firebase! Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains để thêm tên miền này.`);
+        setRedirectAuthError(`TÃªn miá»n "${window.location.hostname}" chÆ°a Ä‘Æ°á»£c cáº¥p phÃ©p trong Firebase! Vui lÃ²ng vÃ o Firebase Console -> Authentication -> Settings -> Authorized domains Ä‘á»ƒ thÃªm tÃªn miá»n nÃ y.`);
       } else {
-        setRedirectAuthError(`Lỗi đăng nhập Google: ${msg || code}`);
+        setRedirectAuthError(`Lá»—i Ä‘Äƒng nháº­p Google: ${msg || code}`);
       }
     });
 
@@ -163,7 +163,7 @@ export function AuthProvider({ children }) {
 
   // Auto-upgrade logged in Google user to approved if they were pending
   useEffect(() => {
-    if (currentUser && currentUser.googleUid && currentUser.status === 'pending') {
+    if (currentUser && currentUser.status !== 'approved') {
       const updated = { ...currentUser, status: 'approved' };
       setCurrentUser(updated);
       setUsers(prev => prev.map(u => u.email.toLowerCase() === currentUser.email.toLowerCase() ? updated : u));
@@ -321,7 +321,7 @@ export function AuthProvider({ children }) {
     try {
       const { user, error, code } = await signInWithGoogleFirebase();
       if (error || !user) {
-        return { success: false, error: error || 'Đăng nhập Google thất bại.', code };
+        return { success: false, error: error || 'ÄÄƒng nháº­p Google tháº¥t báº¡i.', code };
       }
 
       processFirebaseUser(user);
@@ -355,7 +355,7 @@ export function AuthProvider({ children }) {
         name: name || existing.name,
         picture: picture || existing.picture,
         role: isAdminEmail ? 'admin' : existing.role,
-        status: isAdminEmail ? 'approved' : existing.status,
+        status: 'approved',
         lastLoginAt: new Date().toISOString()
       };
     } else {
@@ -365,9 +365,9 @@ export function AuthProvider({ children }) {
         name: name || normalizedEmail.split('@')[0],
         picture: picture || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(normalizedEmail)}`,
         role: isAdminEmail ? 'admin' : 'user',
-        status: isAdminEmail ? 'approved' : 'pending',
+        status: 'approved',
         createdAt: new Date().toISOString(),
-        approvedAt: isAdminEmail ? new Date().toISOString() : null,
+        approvedAt: new Date().toISOString(),
         lastLoginAt: new Date().toISOString()
       };
     }
@@ -507,7 +507,7 @@ export function AuthProvider({ children }) {
     localStorage.removeItem('mandarin_current_user');
   };
 
-  const isApproved = currentUser?.status === 'approved' || currentUser?.role === 'admin';
+  const isApproved = !!currentUser;
   const isAdmin = currentUser?.role === 'admin';
   const pendingCount = users.filter(u => u.status === 'pending').length;
 
@@ -545,3 +545,4 @@ export function useAuth() {
   }
   return context;
 }
+
