@@ -10,9 +10,10 @@ import {
 } from 'lucide-react';
 import { initialsData, finalsData, tonesData, toneChangeRules } from '../data/pinyinData';
 import { playPinyinAudio, speakChinese, extractChineseText } from '../utils/speech';
+import PinyinMatrix from './PinyinMatrix';
 
 export default function PinyinMaster() {
-  const [subTab, setSubTab] = useState('tones'); // 'tones' | 'initials' | 'finals' | 'rules'
+  const [subTab, setSubTab] = useState('matrix'); // 'matrix' | 'tones' | 'initials' | 'finals' | 'rules'
 
   // Syllables to tone mapping for Tone tab
   const toneSyllableMap = {
@@ -51,6 +52,14 @@ export default function PinyinMaster() {
 
           <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
+              onClick={() => setSubTab('matrix')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                subTab === 'matrix' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Ma Trận Ghép Âm
+            </button>
+            <button
               onClick={() => setSubTab('tones')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 subTab === 'tones' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
@@ -85,6 +94,9 @@ export default function PinyinMaster() {
           </div>
         </div>
       </div>
+
+      {/* TAB 0: MA TRẬN GHÉP ÂM HSK 1 */}
+      {subTab === 'matrix' && <PinyinMatrix />}
 
       {/* TAB 1: 4 THANH ĐIỆU (TONES) */}
       {subTab === 'tones' && (

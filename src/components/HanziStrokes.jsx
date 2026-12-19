@@ -7,14 +7,17 @@ import {
   Info, 
   Volume2, 
   BookOpen,
-  LayoutGrid
+  LayoutGrid,
+  Edit3
 } from 'lucide-react';
 import { basicStrokes, strokeOrderRules, commonRadicals } from '../data/radicalsData';
 import { speakChinese, playPinyinAudio } from '../utils/speech';
+import ChalkboardWriter from './ChalkboardWriter';
 
 export default function HanziStrokes() {
-  const [activeSub, setActiveSub] = useState('rules'); // 'strokes' | 'rules' | 'radicals'
+  const [activeSub, setActiveSub] = useState('rules'); // 'chalkboard' | 'rules' | 'strokes' | 'radicals'
   const [searchRadical, setSearchRadical] = useState('');
+  const [chalkboardItem, setChalkboardItem] = useState(null);
   const [selectedPracticeChar, setSelectedPracticeChar] = useState({
     char: '你',
     pinyin: 'nǐ',
@@ -23,6 +26,12 @@ export default function HanziStrokes() {
     strokes: 7,
     rule: 'Trái trước phải sau'
   });
+
+  const openInChalkboard = (item) => {
+    setChalkboardItem({ ...item, _ts: Date.now() });
+    setActiveSub('chalkboard');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const filteredRadicals = commonRadicals.filter(r => 
     r.radical.includes(searchRadical) || 
@@ -51,6 +60,17 @@ export default function HanziStrokes() {
 
           <div className="flex flex-wrap gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
+              onClick={() => setActiveSub('chalkboard')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeSub === 'chalkboard'
+                  ? 'bg-emerald-800 text-amber-300 shadow-sm'
+                  : 'text-emerald-800 hover:bg-emerald-50'
+              }`}
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              Bảng Phấn Tập Viết
+            </button>
+            <button
               onClick={() => setActiveSub('rules')}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 activeSub === 'rules' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
@@ -78,7 +98,13 @@ export default function HanziStrokes() {
         </div>
       </div>
 
-      {/* TIANZIGE INTERACTIVE PREVIEW */}
+      {/* TAB 0: BẢNG PHẤN TẬP VIẾT */}
+      {activeSub === 'chalkboard' && (
+        <ChalkboardWriter initialItem={chalkboardItem} />
+      )}
+
+      {/* TIANZIGE INTERACTIVE PREVIEW (hidden when already on chalkboard tab) */}
+      {activeSub !== 'chalkboard' && (
       <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="space-y-3 max-w-lg text-center md:text-left">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-500/20 text-red-300 text-xs font-bold">
@@ -107,6 +133,23 @@ export default function HanziStrokes() {
             >
               <Volume2 className="w-3.5 h-3.5" /> Nghe đọc
             </button>
+            <button
+              onClick={() =>
+                openInChalkboard({
+                  id: `preview-${selectedPracticeChar.char}`,
+                  word: selectedPracticeChar.char,
+                  pinyin: selectedPracticeChar.pinyin,
+                  hvd: selectedPracticeChar.hvd,
+                  meaning: selectedPracticeChar.meaning,
+                  tag: 'Tập viết',
+                  note: selectedPracticeChar.rule || '',
+                  source: 'radicals'
+                })
+              }
+              className="flex items-center gap-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-all shadow"
+            >
+              <Edit3 className="w-3.5 h-3.5" /> Tập viết trên Bảng Phấn
+            </button>
           </div>
         </div>
 
@@ -127,6 +170,7 @@ export default function HanziStrokes() {
           </span>
         </div>
       </div>
+      )}
 
       {/* TAB 1: 7 QUY TẮC BÚT THUẬN */}
       {activeSub === 'rules' && (
@@ -167,8 +211,30 @@ export default function HanziStrokes() {
                     <div className="text-xs font-semibold text-slate-800 mt-0.5">{item.breakdown}</div>
                   </div>
 
-                  <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center font-hanzi text-2xl font-bold text-red-700">
-                    {item.exampleChar}
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openInChalkboard({
+                          id: `rule-${idx}`,
+                          word: item.exampleChar,
+                          pinyin: item.pinyin,
+                          hvd: item.meaningVn,
+                          meaning: item.meaningVn,
+                          tag: `Quy tắc ${idx + 1}`,
+                          note: item.breakdown,
+                          source: 'radicals'
+                        });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white text-[11px] font-bold border border-emerald-200 transition-colors"
+                      title="Mở trên Bảng Phấn để tập viết"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      Tập viết
+                    </button>
+                    <div className="w-12 h-12 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center font-hanzi text-2xl font-bold text-red-700">
+                      {item.exampleChar}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -261,18 +327,37 @@ export default function HanziStrokes() {
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100">
-                  <div className="text-[11px] font-semibold text-slate-400 mb-1">Chữ chứa bộ này:</div>
-                  <div className="flex flex-wrap gap-1">
-                    {rad.examples.map((ex, exIdx) => (
-                      <button
-                        key={exIdx}
-                        onClick={() => speakChinese(ex.split(' ')[0])}
-                        className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-red-50 hover:text-red-700 text-[11px] text-slate-700 transition-colors"
-                      >
-                        {ex}
-                      </button>
-                    ))}
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <div className="text-[11px] font-semibold text-slate-400">Bấm vào chữ để nghe & tập viết:</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {rad.examples.map((ex, exIdx) => {
+                      const exChar = ex.split(' ')[0];
+                      const meaningMatch = ex.match(/\(([^)]+)\)/);
+                      const exMeaning = meaningMatch ? meaningMatch[1] : rad.meaning;
+                      return (
+                        <button
+                          key={exIdx}
+                          onClick={() => {
+                            speakChinese(exChar);
+                            openInChalkboard({
+                              id: `rad-${idx}-ex-${exIdx}`,
+                              word: exChar,
+                              pinyin: rad.pinyin,
+                              hvd: `Bộ ${rad.nameHVD} (${rad.radical})`,
+                              meaning: exMeaning,
+                              tag: `Bộ ${rad.nameHVD}`,
+                              note: `${rad.radical} — ${rad.meaning}`,
+                              source: 'radicals'
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 border border-transparent hover:border-emerald-300 text-[11px] text-slate-700 transition-colors"
+                          title={`Tập viết chữ ${exChar} trên Bảng Phấn`}
+                        >
+                          <Edit3 className="w-2.5 h-2.5 text-emerald-600" />
+                          <span>{ex}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

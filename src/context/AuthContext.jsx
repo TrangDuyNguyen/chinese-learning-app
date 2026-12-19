@@ -146,9 +146,9 @@ export function AuthProvider({ children }) {
       const code = err.code || '';
       const msg = err.message || '';
       if (code.includes('auth/unauthorized-domain') || msg.includes('unauthorized-domain')) {
-        setRedirectAuthError(`TÃªn miá»n "${window.location.hostname}" chÆ°a Ä‘Æ°á»£c cáº¥p phÃ©p trong Firebase! Vui lÃ²ng vÃ o Firebase Console -> Authentication -> Settings -> Authorized domains Ä‘á»ƒ thÃªm tÃªn miá»n nÃ y.`);
+        setRedirectAuthError(`Tên miền "${window.location.hostname}" chưa được cấp phép trong Firebase! Vui lòng vào Firebase Console -> Authentication -> Settings -> Authorized domains để thêm tên miền này.`);
       } else {
-        setRedirectAuthError(`Lá»—i Ä‘Äƒng nháº­p Google: ${msg || code}`);
+        setRedirectAuthError(`Lỗi đăng nhập Google: ${msg || code}`);
       }
     });
 
@@ -321,7 +321,7 @@ export function AuthProvider({ children }) {
     try {
       const { user, error, code } = await signInWithGoogleFirebase();
       if (error || !user) {
-        return { success: false, error: error || 'ÄÄƒng nháº­p Google tháº¥t báº¡i.', code };
+        return { success: false, error: error || 'Đăng nhập Google thất bại.', code };
       }
 
       processFirebaseUser(user);
