@@ -23,6 +23,7 @@ import {
 import { vocabularyList } from '../data/vocabularyHsk';
 import { commonRadicals, strokeOrderRules } from '../data/radicalsData';
 import { speakChinese } from '../utils/speech';
+import { useProgress } from '../context/ProgressContext';
 
 // Extract individual CJK Chinese characters from any string
 const extractHanziChars = (str = '') => {
@@ -115,6 +116,7 @@ const MODES = [
 ];
 
 export default function ChalkboardWriter({ initialItem = null }) {
+  const { writingStats, recordWritingAttempt } = useProgress();
   const vocabItems = useMemo(() => buildVocabPracticeItems(), []);
   const radicalItems = useMemo(() => buildRadicalPracticeItems(), []);
 
@@ -145,12 +147,13 @@ export default function ChalkboardWriter({ initialItem = null }) {
   const [isCharCompleted, setIsCharCompleted] = useState(false);
   const [feedback, setFeedback] = useState(null); // { type: 'success' | 'error' | 'info', text: string }
 
-  // Session-only stats
-  const [sessionStats, setSessionStats] = useState({
+  // Per-character stroke counter for syncing on completion
+  const currentCharCorrectRef = useRef(0);
+  const sessionStats = writingStats || {
+    completedChars: 0,
     correctStrokes: 0,
     mistakes: 0,
-    completedChars: 0
-  });
+  };
 
   // Sync when parent passes a new initialItem (e.g. clicking "Tập viết" from Radicals/Rules)
   useEffect(() => {
@@ -196,6 +199,7 @@ export default function ChalkboardWriter({ initialItem = null }) {
   const startQuizOnWriter = useCallback(
     (writer, totalStrokes) => {
       if (!writer) return;
+      currentCharCorrectRef.current = 0;
       setCurrentStrokeIdx(0);
       setIsCharCompleted(false);
       writer.quiz({
@@ -203,7 +207,6 @@ export default function ChalkboardWriter({ initialItem = null }) {
         showHintAfterMisses: mode === 'trace' ? 2 : 3,
         highlightOnComplete: true,
         onMistake: (strokeData) => {
-          setSessionStats((prev) => ({ ...prev, mistakes: prev.mistakes + 1 }));
           setFeedback({
             type: 'error',
             text: strokeData.isBackwards
@@ -212,7 +215,7 @@ export default function ChalkboardWriter({ initialItem = null }) {
           });
         },
         onCorrectStroke: (strokeData) => {
-          setSessionStats((prev) => ({ ...prev, correctStrokes: prev.correctStrokes + 1 }));
+          currentCharCorrectRef.current += 1;
           const nextIdx = strokeData.strokeNum + 1;
           setCurrentStrokeIdx(nextIdx);
           if (strokeData.strokesRemaining > 0) {
@@ -225,7 +228,12 @@ export default function ChalkboardWriter({ initialItem = null }) {
         onComplete: (summary) => {
           setIsCharCompleted(true);
           setCurrentStrokeIdx(totalStrokes);
-          setSessionStats((prev) => ({ ...prev, completedChars: prev.completedChars + 1 }));
+          recordWritingAttempt({
+            char: summary.character,
+            correctStrokes: currentCharCorrectRef.current || totalStrokes,
+            mistakes: summary.totalMistakes || 0,
+            completed: true
+          });
           setFeedback({
             type: 'success',
             text:
@@ -236,7 +244,7 @@ export default function ChalkboardWriter({ initialItem = null }) {
         }
       });
     },
-    [mode]
+    [mode, recordWritingAttempt]
   );
 
   // Initialize HanziWriter whenever activeChar, mode, or speed changes

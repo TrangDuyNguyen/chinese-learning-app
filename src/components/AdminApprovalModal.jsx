@@ -1,35 +1,47 @@
-import React, { useState } from 'react';
-import { 
-  X, 
-  ShieldCheck, 
-  UserCheck, 
-  UserX, 
-  Trash2, 
-  Crown, 
-  Check, 
-  Clock, 
-  Search, 
+import React, { useState, useEffect } from 'react';
+import {
+  X,
+  ShieldCheck,
+  UserCheck,
+  UserX,
+  Trash2,
+  Crown,
+  Check,
+  Clock,
+  Search,
   CheckCheck,
-  AlertCircle
+  AlertCircle,
+  Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function AdminApprovalModal({ isOpen, onClose }) {
-  const { 
-    users, 
-    currentUser, 
-    approveUser, 
-    rejectUser, 
-    approveAllPending, 
-    deleteUser, 
+  const {
+    users,
+    currentUser,
+    isAdmin,
+    adminLoading,
+    adminError,
+    loadAdminUsers,
+    approveUser,
+    rejectUser,
+    approveAllPending,
+    deleteUser,
     toggleAdminRole,
-    addAdminEmail 
+    addAdminEmail,
   } = useAuth();
 
-  const [filter, setFilter] = useState('pending'); // 'all' | 'pending' | 'approved' | 'rejected'
+  const [filter, setFilter] = useState('pending');
   const [searchTerm, setSearchTerm] = useState('');
   const [newAdminEmail, setNewAdminEmail] = useState('');
   const [adminSuccessMsg, setAdminSuccessMsg] = useState('');
+
+  useEffect(() => {
+    if (isOpen && isAdmin) {
+      loadAdminUsers();
+    }
+  }, [isOpen, isAdmin, loadAdminUsers]);
 
   const handleAddAdmin = async (e) => {
     e.preventDefault();
@@ -42,23 +54,26 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || !isAdmin) return null;
 
-  const filteredUsers = users.filter(u => {
+  const filteredUsers = users.filter((u) => {
     const matchesFilter = filter === 'all' ? true : u.status === filter;
-    const matchesSearch = 
-      u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.name.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesSearch =
+      (u.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (u.name || '').toLowerCase().includes(searchTerm.toLowerCase());
     return matchesFilter && matchesSearch;
   });
 
-  const pendingCount = users.filter(u => u.status === 'pending').length;
-  const approvedCount = users.filter(u => u.status === 'approved').length;
-  const rejectedCount = users.filter(u => u.status === 'rejected').length;
+  const pendingCount = users.filter((u) => u.status === 'pending').length;
+  const approvedCount = users.filter((u) => u.status === 'approved').length;
+  const rejectedCount = users.filter((u) => u.status === 'rejected').length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in">
-      <div 
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in"
+      onClick={onClose}
+    >
+      <div
         className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -73,21 +88,31 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
                 Bảng Phê Duyệt Tài Khoản Người Dùng
               </h2>
               <p className="text-xs text-slate-500">
-                Chỉ những tài khoản được bạn chấp thuận mới có quyền truy cập vào lộ trình học.
+                Chỉ những tài khoản được chấp thuận trên máy chủ mới có quyền truy cập dữ liệu học tập.
               </p>
             </div>
           </div>
 
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={loadAdminUsers}
+              disabled={adminLoading}
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+              title="Làm mới danh sách"
+            >
+              <RefreshCw className={`w-4 h-4 ${adminLoading ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Top Summary Stats & Batch Action */}
-        <div className="p-5 border-b border-slate-100 bg-white grid grid-cols-1 sm:grid-cols-4 gap-3">
+        {/* Top Summary Stats */}
+        <div className="p-5 border-b border-slate-100 bg-white grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-center">
             <div className="text-xl font-bold text-slate-900">{users.length}</div>
             <div className="text-[11px] text-slate-500">Tổng tài khoản</div>
@@ -127,7 +152,8 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
             />
             <button
               type="submit"
-              className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs shadow transition-all shrink-0 flex items-center gap-1.5"
+              disabled={adminLoading}
+              className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold text-xs shadow transition-all shrink-0 flex items-center gap-1.5 disabled:opacity-50"
             >
               <Crown className="w-3.5 h-3.5" />
               <span>Cấp Quyền Admin</span>
@@ -136,56 +162,44 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
         </div>
 
         {adminSuccessMsg && (
-          <div className="px-6 py-2 bg-emerald-50 text-emerald-800 text-xs font-semibold border-b border-emerald-200 flex items-center gap-2 animate-in fade-in">
+          <div className="px-6 py-2 bg-emerald-50 text-emerald-800 text-xs font-semibold border-b border-emerald-200 flex items-center gap-2">
             <Check className="w-4 h-4 text-emerald-600" />
             <span>{adminSuccessMsg}</span>
+          </div>
+        )}
+
+        {adminError && (
+          <div className="px-6 py-2 bg-rose-50 text-rose-800 text-xs font-semibold border-b border-rose-200 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-rose-600" />
+            <span>{adminError}</span>
           </div>
         )}
 
         {/* Filters and Search Bar */}
         <div className="px-6 py-3 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/50">
           <div className="flex items-center gap-1 w-full sm:w-auto overflow-x-auto">
-            <button
-              onClick={() => setFilter('pending')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-                filter === 'pending'
-                  ? 'bg-amber-600 text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Chờ duyệt ({pendingCount})</span>
-            </button>
-            <button
-              onClick={() => setFilter('approved')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                filter === 'approved'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              Đã duyệt ({approvedCount})
-            </button>
-            <button
-              onClick={() => setFilter('rejected')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                filter === 'rejected'
-                  ? 'bg-rose-600 text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              Từ chối ({rejectedCount})
-            </button>
-            <button
-              onClick={() => setFilter('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
-                filter === 'all'
-                  ? 'bg-slate-800 text-white shadow-sm'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              Tất cả
-            </button>
+            {[
+              { id: 'pending', label: `Chờ duyệt (${pendingCount})`, activeClass: 'bg-amber-600 text-white shadow-sm', icon: Clock },
+              { id: 'approved', label: `Đã duyệt (${approvedCount})`, activeClass: 'bg-emerald-600 text-white shadow-sm' },
+              { id: 'rejected', label: `Từ chối (${rejectedCount})`, activeClass: 'bg-rose-600 text-white shadow-sm' },
+              { id: 'all', label: 'Tất cả', activeClass: 'bg-slate-800 text-white shadow-sm' },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setFilter(tab.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 shrink-0 ${
+                    filter === tab.id
+                      ? tab.activeClass
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {Icon && <Icon className="w-3.5 h-3.5" />}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
@@ -203,7 +217,8 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
             {pendingCount > 0 && (
               <button
                 onClick={approveAllPending}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow-sm shrink-0"
+                disabled={adminLoading}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow-sm shrink-0 disabled:opacity-50"
                 title="Duyệt tất cả tài khoản đang chờ"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
@@ -215,21 +230,27 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
 
         {/* User List */}
         <div className="p-6 overflow-y-auto flex-1 space-y-3">
-          {filteredUsers.length === 0 ? (
+          {adminLoading && users.length === 0 ? (
+            <div className="flex items-center justify-center py-12 gap-2 text-slate-400 text-xs">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Đang tải danh sách tài khoản...</span>
+            </div>
+          ) : filteredUsers.length === 0 ? (
             <div className="text-center py-12 text-slate-400 text-xs">
               Không có tài khoản nào phù hợp với bộ lọc.
             </div>
           ) : (
             filteredUsers.map((user) => {
-              const isMe = user.email.toLowerCase() === currentUser?.email?.toLowerCase();
+              const targetUid = user.uid || user.id;
+              const isMe = targetUid === currentUser?.uid;
               return (
                 <div
-                  key={user.id || user.email}
+                  key={targetUid || user.email}
                   className="p-4 rounded-2xl border border-slate-200 hover:border-slate-300 bg-white transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
                 >
                   <div className="flex items-center gap-3.5">
-                    <img 
-                      src={user.picture} 
+                    <img
+                      src={user.picture}
                       alt={user.name}
                       className="w-11 h-11 rounded-full border border-slate-200 bg-slate-100 shrink-0"
                     />
@@ -249,32 +270,34 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
                         )}
                       </div>
                       <div className="text-xs text-slate-500">{user.email}</div>
-                      <div className="text-[10px] text-slate-400 mt-0.5">
-                        Ngày đăng ký: {new Date(user.createdAt).toLocaleDateString('vi-VN')}
-                      </div>
+                      {user.createdAt && (
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          Ngày đăng ký: {new Date(user.createdAt).toLocaleDateString('vi-VN')}
+                        </div>
+                      )}
                     </div>
                   </div>
 
                   {/* Status Badge & Actions */}
                   <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
-                    {/* Status Badge */}
-                    <span className={`text-[11px] px-2.5 py-1 rounded-full font-bold ${
-                      user.status === 'approved' 
-                        ? 'bg-emerald-100 text-emerald-800'
-                        : user.status === 'pending'
-                        ? 'bg-amber-100 text-amber-800 animate-pulse'
-                        : 'bg-rose-100 text-rose-800'
-                    }`}>
+                    <span
+                      className={`text-[11px] px-2.5 py-1 rounded-full font-bold ${
+                        user.status === 'approved'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : user.status === 'pending'
+                          ? 'bg-amber-100 text-amber-800 animate-pulse'
+                          : 'bg-rose-100 text-rose-800'
+                      }`}
+                    >
                       {user.status === 'approved' && '✓ Đã chấp thuận'}
                       {user.status === 'pending' && '⏳ Chờ phê duyệt'}
                       {user.status === 'rejected' && '✕ Đã từ chối'}
                     </span>
 
-                    {/* Action buttons */}
                     <div className="flex items-center gap-1">
                       {user.status !== 'approved' && (
                         <button
-                          onClick={() => approveUser(user.email)}
+                          onClick={() => approveUser(targetUid)}
                           className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 shadow-sm transition-all"
                           title="Chấp thuận cho vào học"
                         >
@@ -285,7 +308,7 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
 
                       {user.status !== 'rejected' && !isMe && (
                         <button
-                          onClick={() => rejectUser(user.email)}
+                          onClick={() => rejectUser(targetUid)}
                           className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1 transition-all"
                           title="Từ chối truy cập"
                         >
@@ -297,7 +320,7 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
                       {!isMe && (
                         <>
                           <button
-                            onClick={() => toggleAdminRole(user.email)}
+                            onClick={() => toggleAdminRole(targetUid)}
                             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-amber-600 transition-colors"
                             title={user.role === 'admin' ? 'Bỏ quyền Admin' : 'Cấp quyền Admin'}
                           >
@@ -307,7 +330,7 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
                           <button
                             onClick={() => {
                               if (window.confirm(`Bạn có chắc muốn xóa tài khoản ${user.email}?`)) {
-                                deleteUser(user.email);
+                                deleteUser(targetUid);
                               }
                             }}
                             className="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors"
@@ -329,7 +352,7 @@ export default function AdminApprovalModal({ isOpen, onClose }) {
         <div className="p-4 border-t border-slate-100 bg-slate-50 text-xs text-slate-500 flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <AlertCircle className="w-4 h-4 text-slate-400" />
-            <span>Mọi thay đổi phê duyệt có hiệu lực ngay lập tức với người dùng.</span>
+            <span>Mọi thay đổi được xác thực và lưu trữ trực tiếp trên máy chủ.</span>
           </div>
           <button
             onClick={onClose}

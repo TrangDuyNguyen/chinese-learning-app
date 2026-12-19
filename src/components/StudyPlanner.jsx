@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { 
   CalendarCheck, 
   Clock, 
@@ -6,10 +6,10 @@ import {
   CheckCircle2, 
   Circle, 
   RotateCcw, 
-  Sparkles,
-  Trophy,
-  Coffee
+  Cloud,
+  CloudOff
 } from 'lucide-react';
+import { useProgress } from '../context/ProgressContext';
 
 const defaultWeeklyPlan = [
   { day: "Thứ Hai", task: "Khởi động: Ôn lại bảng âm Pinyin & 8 nét cơ bản", time: "45 phút", key: "mon" },
@@ -29,33 +29,15 @@ export const pomodoroStages = [
 ];
 
 export default function StudyPlanner() {
-  const [completedDays, setCompletedDays] = useState(() => {
-    try {
-      const saved = localStorage.getItem('mandarin_study_plan');
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('mandarin_study_plan', JSON.stringify(completedDays));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [completedDays]);
+  const { completedDays, streak, syncStatus, toggleStudyDay, resetStudyWeek } = useProgress();
 
   const toggleDay = (key) => {
-    setCompletedDays(prev => ({
-      ...prev,
-      [key]: !prev[key]
-    }));
+    toggleStudyDay(key);
   };
 
   const resetWeek = () => {
     if (window.confirm('Bạn có muốn đặt lại tiến độ tuần mới không?')) {
-      setCompletedDays({});
+      resetStudyWeek();
     }
   };
 
@@ -152,7 +134,23 @@ export default function StudyPlanner() {
             <CalendarCheck className="w-5 h-5 text-red-600" />
             <span>Kế Hoạch Hành Động 7 Ngày Trong Tuần</span>
           </h2>
-          <span className="text-xs text-slate-400">Tự động lưu vào trình duyệt</span>
+          <span className="text-xs text-slate-400 inline-flex items-center gap-1.5">
+            {syncStatus === 'offline' ? (
+              <>
+                <CloudOff className="w-3.5 h-3.5 text-amber-500" />
+                <span>Lưu cục bộ (offline)</span>
+              </>
+            ) : (
+              <>
+                <Cloud className="w-3.5 h-3.5 text-emerald-500" />
+                <span>
+                  {syncStatus === 'saving'
+                    ? 'Đang đồng bộ...'
+                    : `Đã đồng bộ Cloud${streak > 0 ? ` • Chuỗi ${streak} ngày` : ''}`}
+                </span>
+              </>
+            )}
+          </span>
         </div>
 
         <div className="space-y-2.5">

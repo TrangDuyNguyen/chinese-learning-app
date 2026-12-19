@@ -8,9 +8,9 @@ import {
   CalendarCheck, 
   Library,
   Sparkles,
+  Flame,
   ShieldCheck,
   LogOut,
-  UserCheck,
   Crown
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -52,11 +52,22 @@ export default function Navbar({ activeTab, setActiveTab, progressStats, onOpenA
 
           {/* User Profile & Admin Approval Trigger */}
           <div className="flex items-center gap-3">
-            {/* Quick Stat Badge */}
+            {/* Quick Stat Badge & Streak */}
             {progressStats && (
-              <div className="hidden xl:flex items-center gap-2 px-3 py-1 bg-slate-100 rounded-full border border-slate-200 text-xs text-slate-600">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>Tiến độ: <strong className="text-red-600 font-semibold">{progressStats.completedTasks}/{progressStats.totalTasks}</strong></span>
+              <div className="hidden xl:flex items-center gap-2">
+                {progressStats.streak > 0 && (
+                  <div
+                    className="flex items-center gap-1 px-2.5 py-1 bg-amber-50 rounded-full border border-amber-200 text-xs text-amber-800 font-bold"
+                    title="Chuỗi ngày học liên tiếp"
+                  >
+                    <Flame className="w-3.5 h-3.5 text-amber-500" />
+                    <span>{progressStats.streak} ngày</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 px-3 py-1 bg-slate-100 rounded-full border border-slate-200 text-xs text-slate-600">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Tiến độ: <strong className="text-red-600 font-semibold">{progressStats.completedTasks}/{progressStats.totalTasks}</strong></span>
+                </div>
               </div>
             )}
 
