@@ -30,6 +30,9 @@ export async function parseJsonBody(req) {
       return {};
     }
   }
+  if (typeof req.on !== 'function') {
+    return {};
+  }
   return new Promise((resolve) => {
     let raw = '';
     req.on('data', (chunk) => {
@@ -69,10 +72,14 @@ export async function requireAuth(req, res, { requireApproved = true, requireAdm
 
   let auth;
   let db;
+  let storage;
+  let storageBucketName;
   try {
     const admin = getFirebaseAdmin();
     auth = admin.auth;
     db = admin.db;
+    storage = admin.storage;
+    storageBucketName = admin.storageBucketName;
   } catch (err) {
     sendJson(res, 503, {
       error: 'Backend chưa được cấu hình Firebase Admin SDK.',
@@ -166,5 +173,5 @@ export async function requireAuth(req, res, { requireApproved = true, requireAdm
     return null;
   }
 
-  return { uid, user: userData, db, auth };
+  return { uid, user: userData, db, auth, storage, storageBucketName };
 }

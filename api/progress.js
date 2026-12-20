@@ -1,18 +1,18 @@
 import { requireAuth, sendJson, parseJsonBody } from './_lib/authMiddleware.js';
-import { computeUpdatedStreak } from './_lib/srs.js';
+import { computeUpdatedStreak, DEFAULT_PROGRESS, mergeDailyActivity } from './_lib/srs.js';
 
-const DEFAULT_PROGRESS = {
-  milestones: {},
-  studyPlan: {},
-  streak: 0,
-  lastActiveDate: null,
-  writingStats: {
-    completedChars: 0,
-    correctStrokes: 0,
-    mistakes: 0,
-    chars: {},
-  },
-};
+function sanitizeBooleanMap(input, maxKeyLen = 120, maxEntries = 500) {
+  const sanitized = {};
+  let count = 0;
+  for (const [k, v] of Object.entries(input)) {
+    if (count >= maxEntries) break;
+    if (typeof k === 'string' && k.length > 0 && k.length <= maxKeyLen) {
+      sanitized[k] = Boolean(v);
+      count += 1;
+    }
+  }
+  return sanitized;
+}
 
 export default async function handler(req, res) {
   const ctx = await requireAuth(req, res, { requireApproved: true });
@@ -39,18 +39,25 @@ export default async function handler(req, res) {
       const snap = await ref.get();
       const current = snap.exists ? { ...DEFAULT_PROGRESS, ...snap.data() } : { ...DEFAULT_PROGRESS };
 
+      const todayStr =
+        typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
+          ? body.clientDate
+          : undefined;
+
       const updates = {
         updatedAt: new Date().toISOString(),
       };
 
       if (body.milestones && typeof body.milestones === 'object' && !Array.isArray(body.milestones)) {
-        const sanitized = {};
-        for (const [k, v] of Object.entries(body.milestones)) {
-          if (typeof k === 'string' && k.length <= 200) {
-            sanitized[k] = Boolean(v);
-          }
-        }
-        updates.milestones = sanitized;
+        updates.milestones = sanitizeBooleanMap(body.milestones, 200, 200);
+      }
+
+      if (body.pinyinMastered && typeof body.pinyinMastered === 'object' && !Array.isArray(body.pinyinMastered)) {
+        updates.pinyinMastered = sanitizeBooleanMap(body.pinyinMastered, 60, 500);
+      }
+
+      if (body.grammarMastered && typeof body.grammarMastered === 'object' && !Array.isArray(body.grammarMastered)) {
+        updates.grammarMastered = sanitizeBooleanMap(body.grammarMastered, 60, 100);
       }
 
       if (body.studyPlan && typeof body.studyPlan === 'object' && !Array.isArray(body.studyPlan)) {
@@ -63,6 +70,8 @@ export default async function handler(req, res) {
         }
         updates.studyPlan = sanitized;
       }
+
+      let nextDaily = current.dailyActivity || {};
 
       // Incremental writing attempt update from ChalkboardWriter
       if (body.writingAttempt && typeof body.writingAttempt === 'object') {
@@ -87,14 +96,20 @@ export default async function handler(req, res) {
           mistakes: (prevStats.mistakes || 0) + Math.max(0, Number(mistakes) || 0),
           chars: nextChars,
         };
+
+        if (completed) {
+          nextDaily = mergeDailyActivity(nextDaily, todayStr, { chars: 1 });
+          updates.dailyActivity = nextDaily;
+        }
+      }
+
+      if (body.activityDelta && typeof body.activityDelta === 'object') {
+        nextDaily = mergeDailyActivity(nextDaily, todayStr, body.activityDelta);
+        updates.dailyActivity = nextDaily;
       }
 
       // Update daily streak if activity occurred
       if (body.touchStreak !== false) {
-        const todayStr =
-          typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
-            ? body.clientDate
-            : undefined;
         const { streak, lastActiveDate } = computeUpdatedStreak(
           current.streak || 0,
           current.lastActiveDate,

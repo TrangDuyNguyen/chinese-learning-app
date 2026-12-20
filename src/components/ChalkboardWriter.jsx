@@ -18,9 +18,10 @@ import {
   PenTool,
   Brain,
   BookOpen,
-  Keyboard
+  Keyboard,
+  Loader2
 } from 'lucide-react';
-import { vocabularyList } from '../data/vocabularyHsk';
+import { loadHskLevel } from '../data/hsk/index';
 import { commonRadicals, strokeOrderRules } from '../data/radicalsData';
 import { speakChinese } from '../utils/speech';
 import { useProgress } from '../context/ProgressContext';
@@ -78,9 +79,9 @@ const buildRadicalPracticeItems = () => {
   return items;
 };
 
-// Build practice items from HSK vocabulary
-const buildVocabPracticeItems = () =>
-  vocabularyList
+// Map loaded HSK vocabulary into Chalkboard practice items
+const mapVocabToPracticeItems = (list = []) =>
+  list
     .map((v) => ({
       id: v.id,
       word: v.char,
@@ -93,6 +94,8 @@ const buildVocabPracticeItems = () =>
       source: 'vocab'
     }))
     .filter((item) => extractHanziChars(item.word).length > 0);
+
+const PAGE_SIZE = 25;
 
 const MODES = [
   {
@@ -117,17 +120,57 @@ const MODES = [
 
 export default function ChalkboardWriter({ initialItem = null }) {
   const { writingStats, recordWritingAttempt } = useProgress();
-  const vocabItems = useMemo(() => buildVocabPracticeItems(), []);
   const radicalItems = useMemo(() => buildRadicalPracticeItems(), []);
 
   // Source selector state: 'vocab' | 'radicals' | 'custom'
   const [sourceTab, setSourceTab] = useState('vocab');
-  const [hskFilter, setHskFilter] = useState('ALL');
+  const [hskFilter, setHskFilter] = useState('HSK 1');
+  const [vocabItems, setVocabItems] = useState([]);
+  const [loadingVocab, setLoadingVocab] = useState(true);
   const [searchText, setSearchText] = useState('');
+  const [page, setPage] = useState(1);
   const [customInput, setCustomInput] = useState('');
 
   // Current practice word & character index within multi-char word
-  const [currentItem, setCurrentItem] = useState(() => initialItem || vocabItems[0]);
+  const [currentItem, setCurrentItem] = useState(
+    () =>
+      initialItem || {
+        id: 'hsk1-01',
+        word: '你好',
+        pinyin: 'nǐ hǎo',
+        hvd: 'Nhĩ Hảo',
+        meaning: 'Xin chào',
+        tag: 'HSK 1',
+        note: '你好！很高兴认识你。',
+        source: 'vocab',
+      }
+  );
+
+  // Dynamically load HSK chunk when hskFilter changes
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingVocab(true);
+    loadHskLevel(hskFilter)
+      .then((words) => {
+        if (cancelled) return;
+        const mapped = mapVocabToPracticeItems(words);
+        setVocabItems(mapped);
+        setLoadingVocab(false);
+        if (!initialItem && mapped.length > 0) {
+          setCurrentItem((prev) => (prev?.source === 'vocab' ? prev : mapped[0]));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoadingVocab(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [hskFilter, initialItem]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [sourceTab, hskFilter, searchText]);
   const [charIndex, setCharIndex] = useState(0);
 
   // Mode & visual options
@@ -182,9 +225,6 @@ export default function ChalkboardWriter({ initialItem = null }) {
   const filteredList = useMemo(() => {
     const base = sourceTab === 'vocab' ? vocabItems : radicalItems;
     return base.filter((item) => {
-      if (sourceTab === 'vocab' && hskFilter !== 'ALL' && item.tag !== hskFilter) {
-        return false;
-      }
       if (!searchText.trim()) return true;
       const q = searchText.trim().toLowerCase();
       return (
@@ -194,7 +234,14 @@ export default function ChalkboardWriter({ initialItem = null }) {
         (item.hvd && item.hvd.toLowerCase().includes(q))
       );
     });
-  }, [sourceTab, vocabItems, radicalItems, hskFilter, searchText]);
+  }, [sourceTab, vocabItems, radicalItems, searchText]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedList = useMemo(
+    () => filteredList.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filteredList, safePage]
+  );
 
   const startQuizOnWriter = useCallback(
     (writer, totalStrokes) => {
@@ -982,7 +1029,7 @@ export default function ChalkboardWriter({ initialItem = null }) {
               {/* HSK Level filter pills */}
               {sourceTab === 'vocab' && (
                 <div className="flex flex-wrap gap-1.5">
-                  {['ALL', 'HSK 1', 'HSK 2', 'HSK 3', 'HSK 4'].map((lvl) => (
+                  {['HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'ALL'].map((lvl) => (
                     <button
                       key={lvl}
                       onClick={() => setHskFilter(lvl)}
@@ -992,7 +1039,7 @@ export default function ChalkboardWriter({ initialItem = null }) {
                           : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                       }`}
                     >
-                      {lvl === 'ALL' ? 'Tất cả' : lvl}
+                      {lvl === 'ALL' ? 'Tất cả 1–4' : lvl}
                     </button>
                   ))}
                 </div>
@@ -1005,19 +1052,33 @@ export default function ChalkboardWriter({ initialItem = null }) {
                   type="text"
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
-                  placeholder="Tìm theo chữ, nghĩa Việt, Pinyin..."
+                  placeholder="Tìm chữ Hán, Pinyin, Hán-Việt, nghĩa..."
                   className="w-full text-xs bg-transparent outline-none placeholder:text-slate-400"
                 />
+                {searchText && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchText('')}
+                    className="text-[11px] text-slate-400 hover:text-slate-600 font-semibold"
+                  >
+                    Xóa
+                  </button>
+                )}
               </div>
 
-              {/* Scrollable word list */}
-              <div className="max-h-[460px] overflow-y-auto pr-1 space-y-1.5">
-                {filteredList.length === 0 ? (
+              {/* Paginated word list */}
+              <div className="max-h-[430px] overflow-y-auto pr-1 space-y-1.5">
+                {sourceTab === 'vocab' && loadingVocab ? (
+                  <div className="flex items-center justify-center gap-2 py-8 text-xs text-slate-400">
+                    <Loader2 className="w-4 h-4 animate-spin text-red-600" />
+                    <span>Đang tải từ vựng {hskFilter}...</span>
+                  </div>
+                ) : paginatedList.length === 0 ? (
                   <div className="text-center py-8 text-xs text-slate-400">
                     Không tìm thấy chữ phù hợp.
                   </div>
                 ) : (
-                  filteredList.map((item) => {
+                  paginatedList.map((item) => {
                     const isSelected = currentItem?.id === item.id;
                     return (
                       <button
@@ -1059,6 +1120,31 @@ export default function ChalkboardWriter({ initialItem = null }) {
                   })
                 )}
               </div>
+
+              {/* Pagination Controls */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-semibold text-slate-700"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" /> Trước
+                  </button>
+                  <span>
+                    Trang <strong className="text-slate-800">{safePage}</strong> / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 font-semibold text-slate-700"
+                  >
+                    Sau <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>

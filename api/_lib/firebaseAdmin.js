@@ -1,9 +1,18 @@
 import { initializeApp, getApps, cert } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
 
 let adminApp = null;
 let initError = null;
+
+function getStorageBucketName() {
+  return (
+    process.env.FIREBASE_STORAGE_BUCKET ||
+    process.env.VITE_FIREBASE_STORAGE_BUCKET ||
+    'mandarin-learning-54243.firebasestorage.app'
+  );
+}
 
 function getServiceAccountCredential() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_KEY) {
@@ -37,6 +46,8 @@ export function getFirebaseAdmin() {
       app: adminApp,
       auth: getAuth(adminApp),
       db: getFirestore(adminApp),
+      storage: getStorage(adminApp),
+      storageBucketName: getStorageBucketName(),
     };
   }
 
@@ -51,12 +62,15 @@ export function getFirebaseAdmin() {
     } else {
       adminApp = initializeApp({
         credential: getServiceAccountCredential(),
+        storageBucket: getStorageBucketName(),
       });
     }
     return {
       app: adminApp,
       auth: getAuth(adminApp),
       db: getFirestore(adminApp),
+      storage: getStorage(adminApp),
+      storageBucketName: getStorageBucketName(),
     };
   } catch (err) {
     initError = err;

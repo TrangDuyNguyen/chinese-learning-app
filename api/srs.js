@@ -1,5 +1,5 @@
 import { requireAuth, sendJson, parseJsonBody } from './_lib/authMiddleware.js';
-import { calculateNextReview, computeUpdatedStreak } from './_lib/srs.js';
+import { calculateNextReview, computeUpdatedStreak, mergeDailyActivity } from './_lib/srs.js';
 
 export default async function handler(req, res) {
   const ctx = await requireAuth(req, res, { requireApproved: true });
@@ -36,6 +36,10 @@ export default async function handler(req, res) {
       const action = body.action || 'review';
       const snap = await srsRef.get();
       const data = snap.exists ? snap.data() : { cards: {}, quizHistory: [] };
+      const todayStr =
+        typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
+          ? body.clientDate
+          : undefined;
 
       if (action === 'review') {
         const wordId = String(body.wordId || '').trim();
@@ -60,22 +64,20 @@ export default async function handler(req, res) {
           { merge: true }
         );
 
-        // Also touch daily streak
+        // Touch daily streak & dailyActivity.cards
         const progressRef = db.collection('progress').doc(uid);
         const progressSnap = await progressRef.get();
         const currProg = progressSnap.exists ? progressSnap.data() : {};
-        const todayStr =
-          typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
-            ? body.clientDate
-            : undefined;
         const streakUpdate = computeUpdatedStreak(currProg.streak || 0, currProg.lastActiveDate, todayStr);
-        await progressRef.set(streakUpdate, { merge: true });
+        const dailyActivity = mergeDailyActivity(currProg.dailyActivity || {}, todayStr, { cards: 1 });
+        await progressRef.set({ ...streakUpdate, dailyActivity }, { merge: true });
 
         return sendJson(res, 200, {
           wordId,
           card: nextCard,
           cards: nextCards,
           streak: streakUpdate.streak,
+          dailyActivity,
         });
       }
 
@@ -95,7 +97,15 @@ export default async function handler(req, res) {
         const quizHistory = [entry, ...(data.quizHistory || [])].slice(0, 20);
         await srsRef.set({ quizHistory, updatedAt: new Date().toISOString() }, { merge: true });
 
-        return sendJson(res, 200, { entry, quizHistory });
+        // Touch daily streak & dailyActivity.quizQuestions
+        const progressRef = db.collection('progress').doc(uid);
+        const progressSnap = await progressRef.get();
+        const currProg = progressSnap.exists ? progressSnap.data() : {};
+        const streakUpdate = computeUpdatedStreak(currProg.streak || 0, currProg.lastActiveDate, todayStr);
+        const dailyActivity = mergeDailyActivity(currProg.dailyActivity || {}, todayStr, { quizQuestions: total });
+        await progressRef.set({ ...streakUpdate, dailyActivity }, { merge: true });
+
+        return sendJson(res, 200, { entry, quizHistory, dailyActivity });
       }
 
       return sendJson(res, 400, { error: 'Hành động không hợp lệ.' });

@@ -14,10 +14,17 @@ import { basicStrokes, strokeOrderRules, commonRadicals } from '../data/radicals
 import { speakChinese, playPinyinAudio } from '../utils/speech';
 import ChalkboardWriter from './ChalkboardWriter';
 
-export default function HanziStrokes() {
-  const [activeSub, setActiveSub] = useState('rules'); // 'chalkboard' | 'rules' | 'strokes' | 'radicals'
+export default function HanziStrokes({ initialCharItem = null }) {
+  const [activeSub, setActiveSub] = useState(() => (initialCharItem ? 'chalkboard' : 'rules')); // 'chalkboard' | 'rules' | 'strokes' | 'radicals'
   const [searchRadical, setSearchRadical] = useState('');
-  const [chalkboardItem, setChalkboardItem] = useState(null);
+  const [chalkboardItem, setChalkboardItem] = useState(initialCharItem);
+
+  React.useEffect(() => {
+    if (initialCharItem) {
+      setChalkboardItem({ ...initialCharItem, _ts: Date.now() });
+      setActiveSub('chalkboard');
+    }
+  }, [initialCharItem]);
   const [selectedPracticeChar, setSelectedPracticeChar] = useState({
     char: '你',
     pinyin: 'nǐ',
@@ -92,7 +99,7 @@ export default function HanziStrokes() {
                 activeSub === 'radicals' ? 'bg-white text-red-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              50 Bộ Thủ Thường Gặp
+              50 Bộ Thủ Thường Gặp ({commonRadicals.length})
             </button>
           </div>
         </div>

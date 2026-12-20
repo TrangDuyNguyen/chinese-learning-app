@@ -1,4 +1,5 @@
 import { requireAuth, sendJson } from './_lib/authMiddleware.js';
+import { DEFAULT_PROGRESS } from './_lib/srs.js';
 
 export default async function handler(req, res) {
   if (req.method !== 'GET') {
@@ -25,14 +26,8 @@ export default async function handler(req, res) {
     ]);
 
     const progress = progressSnap.exists
-      ? progressSnap.data()
-      : {
-          milestones: {},
-          studyPlan: {},
-          streak: 0,
-          lastActiveDate: null,
-          writingStats: { completedChars: 0, correctStrokes: 0, mistakes: 0, chars: {} },
-        };
+      ? { ...DEFAULT_PROGRESS, ...progressSnap.data() }
+      : { ...DEFAULT_PROGRESS };
 
     const pendingCount = pendingSnap ? pendingSnap.data().count : 0;
 

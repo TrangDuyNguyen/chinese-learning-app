@@ -9,6 +9,48 @@
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const MS_PER_MINUTE = 60 * 1000;
 
+export const DEFAULT_PROGRESS = {
+  milestones: {},
+  studyPlan: {},
+  pinyinMastered: {},
+  grammarMastered: {},
+  dailyActivity: {},
+  streak: 0,
+  lastActiveDate: null,
+  writingStats: {
+    completedChars: 0,
+    correctStrokes: 0,
+    mistakes: 0,
+    chars: {},
+  },
+};
+
+export function mergeDailyActivity(prevDaily = {}, todayStr = null, delta = {}) {
+  const dateKey =
+    typeof todayStr === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(todayStr)
+      ? todayStr
+      : new Date().toISOString().slice(0, 10);
+
+  const safePrev = prevDaily && typeof prevDaily === 'object' && !Array.isArray(prevDaily) ? prevDaily : {};
+  const existing = safePrev[dateKey] || { cards: 0, chars: 0, quizQuestions: 0 };
+
+  const nextEntry = {
+    cards: Math.max(0, (Number(existing.cards) || 0) + (Number(delta.cards) || 0)),
+    chars: Math.max(0, (Number(existing.chars) || 0) + (Number(delta.chars) || 0)),
+    quizQuestions: Math.max(0, (Number(existing.quizQuestions) || 0) + (Number(delta.quizQuestions) || 0)),
+  };
+
+  // Keep at most 60 recent days to avoid unbounded Firestore document growth
+  const merged = { ...safePrev, [dateKey]: nextEntry };
+  const keys = Object.keys(merged).sort();
+  if (keys.length > 60) {
+    for (const k of keys.slice(0, keys.length - 60)) {
+      delete merged[k];
+    }
+  }
+  return merged;
+}
+
 export function calculateNextReview(prevCard = null, rating, nowMs = Date.now()) {
   const validRating = [1, 2, 3, 4].includes(Number(rating)) ? Number(rating) : 3;
 

@@ -8,7 +8,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:audio": "node scripts/test_audio.mjs",
-    "test:auth": "node scripts/test_auth.mjs"
+    "test:auth": "node scripts/test_auth.mjs",
+    "test:content": "node scripts/test_content.mjs",
+    "test:api": "node --experimental-test-module-mocks scripts/test_api.mjs",
+    "test:e2e": "node scripts/test_browser_e2e.mjs"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -18,7 +21,8 @@
     "lucide-react": "^0.475.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "tailwind-merge": "^2.6.0"
+    "tailwind-merge": "^2.6.0",
+    "ws": "^8.21.3"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

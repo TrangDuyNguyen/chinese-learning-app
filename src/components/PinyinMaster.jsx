@@ -10,10 +10,13 @@ import {
 } from 'lucide-react';
 import { initialsData, finalsData, tonesData, toneChangeRules } from '../data/pinyinData';
 import { playPinyinAudio, speakChinese, extractChineseText } from '../utils/speech';
+import { useProgress } from '../context/ProgressContext';
 import PinyinMatrix from './PinyinMatrix';
 
 export default function PinyinMaster() {
   const [subTab, setSubTab] = useState('matrix'); // 'matrix' | 'tones' | 'initials' | 'finals' | 'rules'
+  const { pinyinMastered, togglePinyinMastered } = useProgress();
+  const masteredCount = Object.values(pinyinMastered || {}).filter(Boolean).length;
 
   // Syllables to tone mapping for Tone tab
   const toneSyllableMap = {
@@ -38,9 +41,15 @@ export default function PinyinMaster() {
       <div className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold mb-2">
-              <Volume2 className="w-3.5 h-3.5" />
-              <span>Chặng 0: Nền Tảng Ngữ Âm Toàn Diện</span>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 text-red-700 text-xs font-bold">
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>Chặng 0: Nền Tảng Ngữ Âm Toàn Diện</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Đã thuộc: {masteredCount} âm Pinyin</span>
+              </div>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
               Bảng Ngữ Âm Pinyin & Phát Âm Chuẩn Bắc Kinh
@@ -113,7 +122,18 @@ export default function PinyinMaster() {
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700">
                       {tone.name}
                     </span>
-                    <span className="text-lg font-black text-slate-400">{tone.symbol}</span>
+                    <button
+                      type="button"
+                      onClick={() => togglePinyinMastered(`tone-${tone.toneNumber}`)}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border transition-colors ${
+                        pinyinMastered[`tone-${tone.toneNumber}`]
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-slate-50 text-slate-500 border-slate-200 hover:border-emerald-400 hover:text-emerald-700'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3 h-3" />
+                      {pinyinMastered[`tone-${tone.toneNumber}`] ? 'Đã thuộc' : 'Đánh dấu thuộc'}
+                    </button>
                   </div>
 
                   <div className="flex items-center gap-3">
@@ -250,11 +270,25 @@ export default function PinyinMaster() {
                             <span>{item.pinyin}</span>
                             <Volume2 className="w-4 h-4 text-slate-400 group-hover:text-red-600" />
                           </button>
-                          {item.isAspirated && (
-                            <span className="text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-red-100 text-red-700 uppercase tracking-wider flex items-center gap-1">
-                              <Wind className="w-2.5 h-2.5" /> Bật hơi
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1.5">
+                            {item.isAspirated && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-red-100 text-red-700 uppercase tracking-wider flex items-center gap-1">
+                                <Wind className="w-2.5 h-2.5" /> Bật hơi
+                              </span>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => togglePinyinMastered(`init-${item.pinyin}`)}
+                              className={`p-1 rounded-lg border transition-colors ${
+                                pinyinMastered[`init-${item.pinyin}`]
+                                  ? 'bg-emerald-600 text-white border-emerald-600'
+                                  : 'bg-white text-slate-400 border-slate-200 hover:text-emerald-600 hover:border-emerald-400'
+                              }`}
+                              title={pinyinMastered[`init-${item.pinyin}`] ? 'Đã thuộc thanh mẫu này' : 'Đánh dấu đã thuộc'}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
 
                         <div className="text-xs font-semibold text-slate-800">
@@ -294,27 +328,49 @@ export default function PinyinMaster() {
                 </h3>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                  {cat.items.map((item) => (
-                    <button
-                      key={item.pinyin}
-                      onClick={() => playPinyinAudio(item.pinyin)}
-                      className="p-3.5 rounded-xl border border-slate-200 hover:border-emerald-500 bg-slate-50/50 hover:bg-white text-left transition-all space-y-1.5 group"
-                      title="Bấm nghe nguyên âm"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xl font-black text-slate-900 group-hover:text-emerald-600 transition-colors">
-                          {item.pinyin}
-                        </span>
-                        <Volume2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600" />
+                  {cat.items.map((item) => {
+                    const isDone = Boolean(pinyinMastered[`final-${item.pinyin}`]);
+                    return (
+                      <div
+                        key={item.pinyin}
+                        onClick={() => playPinyinAudio(item.pinyin)}
+                        className={`p-3.5 rounded-xl border cursor-pointer text-left transition-all space-y-1.5 group ${
+                          isDone
+                            ? 'border-emerald-400 bg-emerald-50/40 hover:bg-white'
+                            : 'border-slate-200 hover:border-emerald-500 bg-slate-50/50 hover:bg-white'
+                        }`}
+                        title="Bấm nghe nguyên âm"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xl font-black text-slate-900 group-hover:text-emerald-600 transition-colors">
+                            {item.pinyin}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <Volume2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-600" />
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                togglePinyinMastered(`final-${item.pinyin}`);
+                              }}
+                              className={`p-0.5 rounded-md transition-colors ${
+                                isDone ? 'text-emerald-600' : 'text-slate-300 hover:text-emerald-600'
+                              }`}
+                              title={isDone ? 'Đã thuộc vận mẫu này' : 'Đánh dấu đã thuộc'}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="text-xs text-slate-600 font-medium line-clamp-1">
+                          {item.vnEquivalent}
+                        </div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          {item.example}
+                        </div>
                       </div>
-                      <div className="text-xs text-slate-600 font-medium line-clamp-1">
-                        {item.vnEquivalent}
-                      </div>
-                      <div className="text-[10px] text-slate-400 truncate">
-                        {item.example}
-                      </div>
-                    </button>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             ))}

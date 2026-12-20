@@ -1,11 +1,12 @@
 import { auth } from '../firebase';
 
 export class ApiError extends Error {
-  constructor(message, status = 500, code = null) {
+  constructor(message, status = 500, code = null, payload = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.payload = payload;
   }
 }
 
@@ -45,7 +46,8 @@ export async function apiFetch(path, options = {}) {
     throw new ApiError(
       payload.error || `Yêu cầu thất bại (${response.status})`,
       response.status,
-      payload.code || null
+      payload.code || null,
+      payload
     );
   }
 
@@ -76,9 +78,62 @@ export const api = {
   submitQuizResult: (score, total, level) =>
     apiFetch('/api/srs', {
       method: 'POST',
-      body: JSON.stringify({ action: 'quiz', score, total, level }),
+      body: JSON.stringify({
+        action: 'quiz',
+        score,
+        total,
+        level,
+        clientDate: getLocalDateString(),
+      }),
     }),
 
+  // Phase 3: Personal Notebook (Bookmarks, Notes, Custom Decks)
+  getNotebook: () => apiFetch('/api/notebook'),
+  toggleBookmark: ({ wordId, word, note, forceSave = false }) =>
+    apiFetch('/api/notebook', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'toggleBookmark', wordId, word, note, forceSave }),
+    }),
+  updateBookmarkNote: ({ wordId, word, note }) =>
+    apiFetch('/api/notebook', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'updateNote', wordId, word, note }),
+    }),
+  saveCustomDeck: ({ id, name, description, wordIds }) =>
+    apiFetch('/api/notebook', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'saveDeck', id, name, description, wordIds }),
+    }),
+  deleteBookmark: (wordId) =>
+    apiFetch(`/api/notebook?wordId=${encodeURIComponent(wordId)}`, {
+      method: 'DELETE',
+    }),
+  deleteCustomDeck: (deckId) =>
+    apiFetch(`/api/notebook?deckId=${encodeURIComponent(deckId)}`, {
+      method: 'DELETE',
+    }),
+
+  // Phase 4: Edge Neural TTS + Storage Cache
+  getTtsAudio: ({ text, voice = 'female', rate = 'normal' }) =>
+    apiFetch('/api/tts', {
+      method: 'POST',
+      body: JSON.stringify({ text, voice, rate }),
+    }),
+
+  // Phase 5: AI Tutor (Gemini 2.5 Flash)
+  getAiUsage: () => apiFetch('/api/ai'),
+  checkGrammarSentence: ({ lessonTitle, formula, userSentence }) =>
+    apiFetch('/api/ai', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'grammar-check', lessonTitle, formula, userSentence }),
+    }),
+  sendRoleplayMessage: ({ scenario, hskLevel, history, userMessage }) =>
+    apiFetch('/api/ai', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'roleplay', scenario, hskLevel, history, userMessage }),
+    }),
+
+  // Admin
   adminListUsers: () => apiFetch('/api/admin/users'),
   adminAction: (payload) =>
     apiFetch('/api/admin/users', {

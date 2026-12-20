@@ -1,4 +1,4 @@
-import React, { useState, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { Loader2 } from 'lucide-react';
 import Navbar from './components/Navbar';
 import RoadmapView from './components/RoadmapView';
@@ -12,8 +12,30 @@ const HanziStrokes = lazy(() => import('./components/HanziStrokes'));
 const FlashcardDeck = lazy(() => import('./components/FlashcardDeck'));
 const GrammarMaster = lazy(() => import('./components/GrammarMaster'));
 const StudyPlanner = lazy(() => import('./components/StudyPlanner'));
+const ProgressDashboard = lazy(() => import('./components/ProgressDashboard'));
+const NotebookView = lazy(() => import('./components/NotebookView'));
 const ResourcesGuide = lazy(() => import('./components/ResourcesGuide'));
 const AdminApprovalModal = lazy(() => import('./components/AdminApprovalModal'));
+
+const VALID_TABS = [
+  'roadmap',
+  'pinyin',
+  'hanzi',
+  'vocabulary',
+  'grammar',
+  'planner',
+  'dashboard',
+  'notebook',
+  'resources',
+];
+
+function parseTabFromPathname(pathname) {
+  const slug = String(pathname || '/')
+    .replace(/^\/+|\/+$/g, '')
+    .split('/')[0]
+    .toLowerCase();
+  return VALID_TABS.includes(slug) ? slug : 'roadmap';
+}
 
 function TabLoader() {
   return (
@@ -25,14 +47,64 @@ function TabLoader() {
 }
 
 function MainApp() {
-  const [activeTab, setActiveTab] = useState('roadmap');
+  const [activeTab, setActiveTabState] = useState(() =>
+    typeof window !== 'undefined' ? parseTabFromPathname(window.location.pathname) : 'roadmap'
+  );
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
 
-  const { completedMilestones, toggleMilestone, streak } = useProgress();
+  // Cross-tab handoff states (Dashboard / Notebook -> Chalkboard or Flashcard custom deck)
+  const [pendingHanziItem, setPendingHanziItem] = useState(null);
+  const [activeCustomDeck, setActiveCustomDeck] = useState(null);
+
+  const { completedMilestones, toggleMilestone, streak, bookmarks } = useProgress();
+
+  // Sync URL History API (pushState & popstate)
+  const setActiveTab = useCallback((nextTab) => {
+    const safeTab = VALID_TABS.includes(nextTab) ? nextTab : 'roadmap';
+    setActiveTabState(safeTab);
+    if (typeof window !== 'undefined') {
+      const targetPath = `/${safeTab}`;
+      if (window.location.pathname !== targetPath) {
+        window.history.pushState({ tab: safeTab }, '', targetPath);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const initialTab = parseTabFromPathname(window.location.pathname);
+    if (window.location.pathname === '/' || !VALID_TABS.includes(window.location.pathname.slice(1))) {
+      window.history.replaceState({ tab: initialTab }, '', `/${initialTab}`);
+    }
+
+    const handlePopState = () => {
+      setActiveTabState(parseTabFromPathname(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const handlePracticeChar = useCallback(
+    (charItem) => {
+      setPendingHanziItem({ ...charItem, _ts: Date.now() });
+      setActiveTab('hanzi');
+    },
+    [setActiveTab]
+  );
+
+  const handleStudyCustomDeck = useCallback(
+    (deck) => {
+      setActiveCustomDeck(deck);
+      setActiveTab('vocabulary');
+    },
+    [setActiveTab]
+  );
 
   const allMilestones = roadmapStages.flatMap((s) => s.milestones);
   const totalTasks = allMilestones.length;
   const completedTasks = allMilestones.filter((m) => !!completedMilestones[m]).length;
+  const bookmarkCount = Object.keys(bookmarks || {}).length;
 
   return (
     <AuthGate>
@@ -41,7 +113,7 @@ function MainApp() {
         <Navbar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
-          progressStats={{ completedTasks, totalTasks, streak }}
+          progressStats={{ completedTasks, totalTasks, streak, bookmarkCount }}
           onOpenAdminModal={() => setIsAdminModalOpen(true)}
         />
 
@@ -56,10 +128,28 @@ function MainApp() {
               />
             )}
             {activeTab === 'pinyin' && <PinyinMaster />}
-            {activeTab === 'hanzi' && <HanziStrokes />}
-            {activeTab === 'vocabulary' && <FlashcardDeck />}
+            {activeTab === 'hanzi' && <HanziStrokes initialCharItem={pendingHanziItem} />}
+            {activeTab === 'vocabulary' && (
+              <FlashcardDeck
+                activeCustomDeck={activeCustomDeck}
+                onClearCustomDeck={() => setActiveCustomDeck(null)}
+              />
+            )}
             {activeTab === 'grammar' && <GrammarMaster />}
             {activeTab === 'planner' && <StudyPlanner />}
+            {activeTab === 'dashboard' && (
+              <ProgressDashboard
+                onNavigateTab={setActiveTab}
+                onPracticeChar={handlePracticeChar}
+              />
+            )}
+            {activeTab === 'notebook' && (
+              <NotebookView
+                onStudyDeck={handleStudyCustomDeck}
+                onPracticeChar={handlePracticeChar}
+                onNavigateTab={setActiveTab}
+              />
+            )}
             {activeTab === 'resources' && <ResourcesGuide />}
           </Suspense>
         </main>
